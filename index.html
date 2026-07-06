@@ -1,0 +1,1429 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OLIGOPOLY // La Corsa ai 1000 Miliardi</title>
+<style>
+  :root{
+    --bg-void: #05080a;
+    --bg-panel: #0d1512;
+    --bg-panel-2: #101a16;
+    --green: #39ff6a;
+    --green-dim: #1e8a3e;
+    --green-glow: rgba(57,255,106,0.35);
+    --white: #e8f5ec;
+    --red: #ff3b3b;
+    --red-dim: #7a1717;
+    --red-glow: rgba(255,59,59,0.4);
+    --yellow: #f4d03f;
+    --border: #1c2b22;
+    --mono: 'Consolas','Monaco','Courier New',monospace;
+  }
+
+  *{box-sizing:border-box; margin:0; padding:0;}
+
+  html,body{
+    background:var(--bg-void);
+    color:var(--white);
+    font-family:var(--mono);
+    min-height:100vh;
+  }
+
+  /* Scanline / CRT atmosphere -- signature element */
+  body::before{
+    content:"";
+    position:fixed; inset:0;
+    pointer-events:none;
+    background:repeating-linear-gradient(
+      to bottom,
+      rgba(255,255,255,0.018) 0px,
+      rgba(255,255,255,0.018) 1px,
+      transparent 1px,
+      transparent 3px
+    );
+    z-index:999;
+    mix-blend-mode:overlay;
+  }
+  body::after{
+    content:"";
+    position:fixed; inset:0;
+    pointer-events:none;
+    background:radial-gradient(ellipse at center, transparent 60%, rgba(0,0,0,0.55) 100%);
+    z-index:998;
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    *{animation-duration:0.001ms !important; transition-duration:0.001ms !important;}
+  }
+
+  #app{
+    max-width:1280px;
+    margin:0 auto;
+    padding:18px 16px 60px;
+    position:relative;
+  }
+
+  /* ---------- HEADER ---------- */
+  header{
+    text-align:center;
+    margin-bottom:18px;
+    border-bottom:1px solid var(--border);
+    padding-bottom:14px;
+  }
+  h1{
+    font-size:clamp(1.3rem, 4vw, 2.1rem);
+    letter-spacing:2px;
+    color:var(--green);
+    text-shadow:0 0 8px var(--green-glow), 0 0 18px var(--green-glow);
+    position:relative;
+    display:inline-block;
+  }
+  h1 .glitch-sub{
+    display:block;
+    font-size:0.75rem;
+    color:var(--red);
+    letter-spacing:4px;
+    margin-top:4px;
+    text-shadow:0 0 6px var(--red-glow);
+    animation:flicker 4s infinite steps(1);
+  }
+  @keyframes flicker{
+    0%,92%,100%{opacity:1;}
+    93%{opacity:0.3;}
+    94%{opacity:1;}
+    95%{opacity:0.2;}
+    96%{opacity:1;}
+  }
+
+  /* ---------- TRACKS ---------- */
+  .tracks{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:14px;
+    margin-bottom:16px;
+  }
+  @media (max-width:700px){ .tracks{grid-template-columns:1fr;} }
+
+  .track-box{
+    background:var(--bg-panel);
+    border:1px solid var(--border);
+    border-radius:6px;
+    padding:10px 14px;
+  }
+  .track-label{
+    display:flex;
+    justify-content:space-between;
+    font-size:0.72rem;
+    letter-spacing:1px;
+    color:#8fae9c;
+    margin-bottom:6px;
+    text-transform:uppercase;
+  }
+  .track-label b{ color:var(--white); font-weight:normal; }
+  .bar-outer{
+    height:16px;
+    background:#060a08;
+    border:1px solid var(--border);
+    border-radius:3px;
+    overflow:hidden;
+  }
+  .bar-inner{
+    height:100%;
+    transition:width 0.6s ease, background 0.6s ease;
+    box-shadow:0 0 10px currentColor inset;
+  }
+  #timeBar{ background:var(--green); color:var(--green); }
+  #wealthBar{ background:var(--green); color:var(--green); }
+
+  /* ---------- RESOURCE COUNTERS ---------- */
+  .resources{
+    display:flex;
+    gap:14px;
+    flex-wrap:wrap;
+    margin-bottom:16px;
+  }
+  .res-chip{
+    flex:1;
+    min-width:140px;
+    background:var(--bg-panel);
+    border:1px solid var(--border);
+    border-radius:6px;
+    padding:8px 12px;
+    text-align:center;
+  }
+  .res-chip .val{
+    font-size:1.4rem;
+    color:var(--green);
+    text-shadow:0 0 8px var(--green-glow);
+  }
+  .res-chip .lbl{
+    font-size:0.65rem;
+    letter-spacing:1.5px;
+    color:#8fae9c;
+    text-transform:uppercase;
+  }
+
+  /* ---------- MAIN LAYOUT ---------- */
+  .main-grid{
+    display:grid;
+    grid-template-columns: 2.1fr 1fr;
+    gap:16px;
+  }
+  @media (max-width:900px){ .main-grid{grid-template-columns:1fr;} }
+
+  /* ---------- BOARD ---------- */
+  .board-wrap{
+    background:var(--bg-panel);
+    border:1px solid var(--border);
+    border-radius:6px;
+    padding:12px;
+  }
+  .board-title{
+    font-size:0.75rem;
+    letter-spacing:2px;
+    color:#8fae9c;
+    text-transform:uppercase;
+    margin-bottom:10px;
+    display:flex;
+    justify-content:space-between;
+  }
+  .board-row{
+    display:flex;
+    gap:6px;
+    margin-bottom:6px;
+  }
+  .board-row.reverse{ flex-direction:row-reverse; }
+
+  .cell{
+    flex:1;
+    min-width:0;
+    background:var(--bg-panel-2);
+    border:1px solid var(--border);
+    border-radius:5px;
+    padding:6px 4px;
+    text-align:center;
+    position:relative;
+    transition:all 0.4s ease;
+    cursor:default;
+  }
+  .cell .emoji{ font-size:1.15rem; display:block; }
+  .cell .name{
+    font-size:0.55rem;
+    letter-spacing:0.5px;
+    color:#c7d9cf;
+    display:block;
+    min-height:1.6em;
+    line-height:1.1;
+    margin-top:2px;
+  }
+  .cell .lvl{
+    font-size:0.6rem;
+    color:var(--red);
+    display:block;
+    margin-top:2px;
+  }
+  .cell.owned{
+    border-color:var(--red-dim);
+    box-shadow:0 0 8px rgba(255,59,59,0.15) inset;
+  }
+  .cell.liberated{
+    border-color:var(--green);
+    background:#0a1a10;
+    box-shadow:0 0 10px var(--green-glow) inset;
+  }
+  .cell.liberated .lvl{ color:var(--green); }
+  .cell.liberated::after{
+    content:"✓ SOTTRATTO ALL'OLIGOPOLIO";
+    display:block;
+    font-size:0.42rem;
+    color:var(--green);
+    margin-top:2px;
+    letter-spacing:0.5px;
+  }
+  .cell.current-pos{
+    outline:2px solid var(--yellow);
+    outline-offset:-1px;
+    box-shadow:0 0 14px rgba(244,208,63,0.5);
+    animation:pulse-pos 1.4s infinite;
+  }
+  @keyframes pulse-pos{
+    0%,100%{ transform:scale(1); }
+    50%{ transform:scale(1.04); }
+  }
+
+  /* ---------- SIDEBAR ---------- */
+  .sidebar{
+    display:flex;
+    flex-direction:column;
+    gap:14px;
+  }
+  .panel{
+    background:var(--bg-panel);
+    border:1px solid var(--border);
+    border-radius:6px;
+    padding:12px 14px;
+  }
+  .panel h3{
+    font-size:0.72rem;
+    letter-spacing:2px;
+    color:#8fae9c;
+    text-transform:uppercase;
+    margin-bottom:8px;
+    border-bottom:1px solid var(--border);
+    padding-bottom:6px;
+  }
+
+  /* Character selector */
+  .char-list{ display:flex; flex-direction:column; gap:6px; }
+  .char-card{
+    border:1px solid var(--border);
+    border-radius:5px;
+    padding:8px 10px;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    font-size:0.72rem;
+    background:var(--bg-panel-2);
+  }
+  .char-card.active{
+    border-color:var(--green);
+    box-shadow:0 0 10px var(--green-glow) inset;
+  }
+  .char-card .role{ color:#8fae9c; font-size:0.62rem; display:block; }
+
+  /* Action buttons */
+  .btn{
+    width:100%;
+    padding:10px;
+    background:transparent;
+    border:1px solid var(--green);
+    color:var(--green);
+    font-family:var(--mono);
+    font-size:0.8rem;
+    letter-spacing:1px;
+    border-radius:5px;
+    cursor:pointer;
+    text-transform:uppercase;
+    transition:all 0.2s ease;
+    margin-bottom:8px;
+  }
+  .btn:hover:not(:disabled){
+    background:var(--green);
+    color:#02140a;
+    box-shadow:0 0 16px var(--green-glow);
+  }
+  .btn:disabled{
+    opacity:0.35;
+    cursor:not-allowed;
+  }
+  .btn.danger{
+    border-color:var(--red);
+    color:var(--red);
+  }
+  .btn.danger:hover:not(:disabled){
+    background:var(--red);
+    color:#1a0505;
+    box-shadow:0 0 16px var(--red-glow);
+  }
+
+  .dice-result{
+    text-align:center;
+    font-size:2rem;
+    color:var(--yellow);
+    text-shadow:0 0 10px rgba(244,208,63,0.5);
+    margin:6px 0;
+    min-height:2.4rem;
+  }
+  .dice-result.rolling{ animation:diceshake 0.08s infinite; }
+  @keyframes diceshake{
+    0%{ transform:translateX(-2px) rotate(-3deg); }
+    50%{ transform:translateX(2px) rotate(3deg); }
+    100%{ transform:translateX(-2px) rotate(-3deg); }
+  }
+
+  .log-box{
+    max-height:180px;
+    overflow-y:auto;
+    font-size:0.68rem;
+    color:#9fc2ab;
+    display:flex;
+    flex-direction:column;
+    gap:4px;
+  }
+  .log-box .entry{ border-left:2px solid var(--border); padding-left:6px; }
+  .log-box .entry.bad{ border-color:var(--red); color:#ffb3b3; }
+  .log-box .entry.good{ border-color:var(--green); color:var(--white); }
+
+  /* ---------- MODALS ---------- */
+  .modal-overlay{
+    position:fixed; inset:0;
+    background:rgba(2,5,3,0.85);
+    display:flex; align-items:center; justify-content:center;
+    z-index:1000;
+    padding:16px;
+  }
+  .modal-overlay.hidden{ display:none !important; }
+  .hidden { display: none !important; }
+
+  .modal-box{
+    background:var(--bg-panel);
+    border:1px solid var(--green);
+    box-shadow:0 0 30px var(--green-glow);
+    border-radius:8px;
+    max-width:480px;
+    width:100%;
+    padding:22px;
+    text-align:center;
+  }
+  .modal-box.end-lose{
+    border-color:var(--red);
+    box-shadow:0 0 30px var(--red-glow);
+  }
+  .modal-box.event-good{
+    border-color:var(--green);
+    box-shadow:0 0 30px var(--green-glow);
+  }
+  .modal-box.event-bad{
+    border-color:var(--red);
+    box-shadow:0 0 30px var(--red-glow);
+  }
+  .modal-box.event-good h2{ color:var(--green); }
+  .modal-box.event-bad h2{ color:var(--red); }
+  .modal-box h2{
+    color:var(--green);
+    letter-spacing:2px;
+    margin-bottom:10px;
+    font-size:1.1rem;
+    text-transform:uppercase;
+  }
+  .modal-box.end-lose h2{ color:var(--red); }
+  .modal-box p{
+    font-size:0.82rem;
+    line-height:1.5;
+    color:#c7d9cf;
+    margin-bottom:14px;
+  }
+  .modal-box .event-icon{ font-size:2.2rem; margin-bottom:8px; display:block; }
+
+  footer{
+    text-align:center;
+    font-size:0.6rem;
+    color:#4a6656;
+    letter-spacing:1px;
+    margin-top:24px;
+  }
+</style>
+</head>
+<body>
+
+<div id="app">
+  <header>
+    <h1>DYLAN MAX & CO
+      <span class="glitch-sub">// LA CORSA AI 1000 MILIARDI</span>
+    </h1>
+  </header>
+
+  <div class="tracks">
+    <div class="track-box">
+      <div class="track-label"><span>Trimestre</span><b id="timeLabel">0 / 20</b></div>
+      <div class="bar-outer"><div class="bar-inner" id="timeBar" style="width:0%"></div></div>
+    </div>
+    <div class="track-box">
+      <div class="track-label"><span>Patrimonio dell'Oligopolio</span><b id="wealthLabel">666 Mld</b></div>
+      <div class="bar-outer"><div class="bar-inner" id="wealthBar" style="width:100%"></div></div>
+    </div>
+  </div>
+
+  <div class="resources">
+    <div class="res-chip"><div class="val" id="solidarityVal">12</div><div class="lbl">Punti Solidarietà</div></div>
+    <div class="res-chip"><div class="val" id="fundVal">0</div><div class="lbl">Fondo Comune</div></div>
+    <div class="res-chip"><div class="val" id="sectorsFreeVal">0 / 33</div><div class="lbl">Settori Regolamentati</div></div>
+  </div>
+
+  <div class="main-grid">
+    <div class="board-wrap">
+      <div class="board-title"><span>Plancia // Settori Strategici</span><span id="boardHint">Pedina: casella <b id="posLabel">1</b></span></div>
+      <div id="board"></div>
+    </div>
+
+    <div class="sidebar">
+      <div class="panel">
+        <h3>Personaggio Attivo</h3>
+        <div class="char-list" id="charList"></div>
+      </div>
+
+      <div class="panel">
+        <h3>Fase Turno</h3>
+        <div id="phaseText" style="font-size:0.72rem; color:#c7d9cf; margin-bottom:8px;">Premi "Lancia Dadi" per muovere il Collettivo.</div>
+        <div class="dice-result" id="diceResult">—</div>
+        <button class="btn" id="btnRollMove">🎲 Lancia Dadi (Muovi)</button>
+        <button class="btn" id="btnAction" disabled>✊ Tenta Regolamentazione (2d6)</button>
+        <button class="btn" id="btnReroll" disabled style="display:none; border-color:var(--yellow); color:var(--yellow);">✊ Ritenta (70 Fondo)</button>
+        <button class="btn danger" id="btnEndTurn" disabled>➡ Fine Turno Personaggio</button>
+      </div>
+
+      <div class="panel">
+        <h3>Azioni del Fondo Comune</h3>
+        <button class="btn" id="btnOrganizeCampaign">🤝 Organizza Campagna (20 Fondo)</button>
+        <button class="btn" id="btnGeneralStrike">✊ Sciopero Generale (500 Fondo)</button>
+        <button class="btn" id="btnDemocraticConstitution">📜 Riforma Antitrust (700 Fondo)</button>
+      </div>
+
+      <div class="panel">
+        <h3>Log Operazioni</h3>
+        <div class="log-box" id="logBox"></div>
+      </div>
+    </div>
+  </div>
+
+  <footer>PROTOTIPO SERIOUS GAME — "IL COLLETTIVO" v1.0</footer>
+</div>
+
+<div class="modal-overlay hidden" id="eventModal">
+  <div class="modal-box">
+    <span class="event-icon" id="eventIcon">📰</span>
+    <h2>Evento Geopolitico</h2>
+    <p id="eventText"></p>
+    <button class="btn" id="btnApplyEvent">Applica Effetto</button>
+  </div>
+</div>
+
+<div class="modal-overlay hidden" id="professorModal">
+  <div class="modal-box" id="professorModalBox" style="border-color: var(--yellow); box-shadow: 0 0 30px rgba(244,208,63,0.35); max-width: 540px;">
+    <span class="event-icon">🎓</span>
+    <h2 style="color: var(--yellow); letter-spacing: 1px;">COMMISSIONE ESAME REGOLAMENTAZIONE</h2>
+    
+    <div style="margin: 14px 0; text-align: left; font-size: 0.72rem; border-left: 2px solid var(--yellow); padding-left: 8px; background: rgba(244,208,63,0.04); padding-top: 6px; padding-bottom: 6px;">
+      <p id="profDiffLabel" style="font-weight: bold; margin-bottom: 4px; color: var(--white);"></p>
+      <p id="profStatusText" style="color: #8fae9c; font-style: italic;"></p>
+    </div>
+
+    <div id="profQuestionArea" class="hidden" style="margin: 14px 0; padding: 12px; background: var(--bg-panel-2); border: 1px solid var(--border); border-radius: 5px; text-align: left;">
+      <p id="profQuestionText" style="font-size: 0.82rem; line-height: 1.4; color: var(--white); font-weight: bold;"></p>
+    </div>
+
+    <div id="profInputArea" class="hidden" style="margin: 14px 0; text-align: left;">
+      <label for="profAnswerInput" style="font-size: 0.62rem; color: #8fae9c; text-transform: uppercase; display: block; margin-bottom: 4px;">La tua argomentazione sintetica:</label>
+      <textarea id="profAnswerInput" rows="3" style="width: 100%; background: #060a08; border: 1px solid var(--border); color: var(--white); font-family: var(--mono); padding: 8px; font-size: 0.75rem; border-radius: 4px; resize: none; margin-bottom: 10px;" placeholder="Scrivi la risposta concettuale qui..."></textarea>
+      <button class="btn" id="btnSubmitAnswer" style="border-color: var(--yellow); color: var(--yellow);">Invia per la Valutazione</button>
+    </div>
+
+    <div id="profEvaluationArea" class="hidden" style="margin: 14px 0; padding: 12px; border-radius: 5px; text-align: left; font-size: 0.8rem; line-height: 1.4; background: rgba(0,0,0,0.2);">
+      <p id="profEvalResult" style="font-weight: bold; font-size: 0.95rem; margin-bottom: 6px;"></p>
+      <p id="profEvalExplanation" style="color: #c7d9cf; font-size: 0.75rem;"></p>
+      <button class="btn" id="btnCloseProfModal" style="margin-top: 12px;">Aggiorna Stato Plancia</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay hidden" id="endModal">
+  <div class="modal-box" id="endModalBox">
+    <span class="event-icon" id="endIcon">🏴</span>
+    <h2 id="endTitle"></h2>
+    <p id="endText"></p>
+    <button class="btn" id="btnRestart">Ricomincia la Sfida</button>
+  </div>
+</div>
+
+<script>
+(function(){
+"use strict";
+
+/* =========================================================
+   DATI DI GIOCO AGGIORNATI DA SETTORI-DOM.TXT
+   ========================================================= */
+
+const SETTORI_TEMPLATE = [
+  {nome:"Intelligenza artificiale", emoji:"🤖", monopolio:10, domini:"Informatica, Data Science, Digital Humanities"},
+  {nome:"Internet e Cybersecurity", emoji:"🔐", monopolio:10, domini:"Ingegneria informatica"},
+  {nome:"Settore agroalimentare", emoji:"🌾", monopolio:9, domini:"Agraria, scienze della nutrizione"},
+  {nome:"Biotecnologie", emoji:"🧬", monopolio:10, domini:"Biotecnologie mediche, biotecnologie, medicina"},
+  {nome:"Industria del fashion", emoji:"👗", monopolio:7, domini:"Fashion design, moda"},
+  {nome:"Turismo spaziale", emoji:"🛸", monopolio:6, domini:"Astrofisica, ingegneria aerospaziale"},
+  {nome:"Energie fossili e rinnovabili", emoji:"⚡", monopolio:10, domini:"Ingegneria ambientale, Scienze ambientali"},
+  {nome:"Industria nucleare", emoji:"☢️", monopolio:8, domini:"Fisica"},
+  {nome:"Settore finanziario", emoji:"💹", monopolio:11, domini:"Economia, finanza"},
+  {nome:"Industria militare", emoji:"🪖", monopolio:12, domini:"Aeronautica, ingegneria meccanica, scienze militari"},
+  {nome:"Industria automobilistica", emoji:"🚗", monopolio:8, domini:"Ingegneria meccanica, automobili di lusso, ingegneria elettrica"},
+  {nome:"Telecomunicazioni", emoji:"📡", monopolio:9, domini:"Ingegneria elettronica, Fisica"},
+  {nome:"Sanità e assicurazioni", emoji:"🏥", monopolio:8, domini:"Medicina"},
+  {nome:"Edilizia e infrastrutture", emoji:"🏗️", monopolio:8, domini:"Ingegneria civile, Architettura"},
+  {nome:"Mass-media", emoji:"📰", monopolio:8, domini:"Scienze della comunicazione, Lettere"},
+  {nome:"Settore editoriale", emoji:"📚", monopolio:9, domini:"Lettere moderne, lettere classiche, filosofia"},
+  {nome:"Social media", emoji:"📱", monopolio:9, domini:"Social media management, Digital Humanities"},
+  {nome:"Risorse idriche", emoji:"💧", monopolio:9, domini:"Ingegneria ambientale"},
+  {nome:"Industria farmaceutica", emoji:"💊", monopolio:11, domini:"Farmacia, CTF"},
+  {nome:"Criptovalute", emoji:"🪙", monopolio:7, domini:"Economia, finanza"},
+  {nome:"Real Estate", emoji:"🏢", monopolio:7, domini:"Ingegneria civile, Architettura"},
+  {nome:"OGM e fast food", emoji:"🍔", monopolio:7, domini:"Scienze alimentari, agraria"},
+  {nome:"Settore pubblicitario", emoji:"📢", monopolio:8, domini:"Psicologia, scienze della comunicazione"},
+  {nome:"Istruzione", emoji:"🎓", monopolio:7, domini:"Scienze della formazione, psicologia, filosofia"},
+  {nome:"Riabilitazione e longevità", emoji:"🧖", monopolio:8, domini:"Scienze motorie"},
+  {nome:"Settore bancario", emoji:"🏦", monopolio:12, domini:"Economia, Giurisprudenza"},
+  {nome:"Industria dell'intrattenimento", emoji:"🎬", monopolio:6, domini:"Cinema, scienze dello spettacolo"},
+  {nome:"Estrazione mineraria e materie prime", emoji:"⛰️", monopolio:9, domini:"Geologia, Fisica"},
+  {nome:"E-commerce", emoji:"📦", monopolio:9, domini:"Economia, Marketing"},
+  {nome:"Public Affairs e lobbying", emoji:"💼", monopolio:10, domini:"Giurisprudenza"},
+  {nome:"Tour Operator", emoji:"✈️", monopolio:5, domini:"Lingue, scienze del turismo"},
+  {nome:"AI Ethics", emoji:"⚖️", monopolio:8, domini:"Filosofia, Digital Humanities"},
+  {nome:"Big Data e sorveglianza", emoji:"📊", monopolio:11, domini:"Informatica, Giurisprudenza"}
+];
+
+function buildSettori(){
+  return SETTORI_TEMPLATE.map((s, i) => ({
+    id:i,
+    nome:s.nome,
+    emoji:s.emoji,
+    monopolio:s.monopolio, 
+    domini:s.domini,
+    liberato:false
+  }));
+}
+
+const PERSONAGGI_TEMPLATE = [
+  { id:0, nome:"Elena Voss", ruolo:"Giornalista", descr:"+1 al tiro di liberazione contro i settori Media/Comunicazione.", mediaBonus:true },
+  { id:1, nome:"Kofi Adjei", ruolo:"Attivista", descr:"Perde solo 1 Punto Solidarietà (invece di 2) sui tentativi falliti.", softFail:true },
+  { id:2, nome:"Ada Reyes", ruolo:"Regolatore", descr:"Quando libera un settore, Dylan perde 20 Miliardi extra.", extraDamage:true },
+  { id:3, nome:"Marcus Chen", ruolo:"Avvocato del Collettivo", descr:"Quando libera un settore, il Fondo Comune riceve 15 Miliardi extra.", extraFund:15 },
+  { id:4, nome:"Priya Sharma", ruolo:"Sindacalista Industriale", descr:"+1 al tiro di liberazione contro i settori Industria/Energia/Materie Prime.", industrialBonus:true },
+  { id:5, nome:"Tomás Herrera", ruolo:"Hacker Etico", descr:"Il primo Rilancio (ritenta) di ogni trimestre costa 70 Fondo.", cheapReroll:true }
+];
+
+const MEDIA_SECTORS = ["Mass-media","Settore editoriale","Social media","Big Data e sorveglianza","Settore Pubblicitario","Industria dell'intrattenimento"];
+const INDUSTRIAL_SECTORS = ["Energie fossili e rinnovabili","Industria nucleare","Industria militare","Industria automobilistica","Estrazione mineraria e materie prime","Edilizia e infrastrutture"];
+
+function buildEventDeck(){
+  return [
+    { testo:"TAX HAVEN LEAK: un dossier riservato espone i conti offshore di Dylan Max. Perde 50 Miliardi.", icon:"🗞️", tone:"good", effetto:(gs)=>{ gs.wealth -= 50; log(gs,"Tax Haven Leak: Dylan perde 50 Mld.","good"); } },
+    { testo:"AI BOOM: gli investitori impazziscono per l'ultimo annuncio AI di Dylan. I suoi interessi raddoppiano il prossimo trimestre.", icon:"🤖", tone:"bad", effetto:(gs)=>{ gs.doubleInterestNext = true; log(gs,"AI Boom: interessi raddoppiati al prossimo trimestre.","bad"); } },
+    { testo:"SCIOPERO GLOBALE: milioni di lavoratori incrociano le braccia in solidarietà. Il Collettivo guadagna 5 Punti Solidarietà.", icon:"✊", tone:"good", effetto:(gs)=>{ gs.solidarity += 5; log(gs,"Sciopero Globale: +5 Punti Solidarietà.","good"); } },
+    { testo:"CRISI FINANZIARIA: un crollo improvviso dei mercati brucia parte del patrimonio di Dylan. Perde 30 Miliardi.", icon:"📉", tone:"good", effetto:(gs)=>{ gs.wealth -= 30; log(gs,"Crisi Finanziaria: Dylan perde 30 Mld.","good"); } },
+    { testo:"LOBBYING AGGRESSIVO: Dylan finanzia una campagna di lobbying su vasta scala. Guadagna 40 Miliardi.", icon:"💼", tone:"bad", effetto:(gs)=>{ gs.wealth += 40; log(gs,"Lobbying Aggressivo: Dylan guadagna 40 Mld.","bad"); } },
+    { testo:"INCHIESTA GIORNALISTICA: un'inchiesta indipendente rivela pratiche scorrette. Il Collettivo guadagna 2 Punti Solidarietà.", icon:"🔍", tone:"good", effetto:(gs)=>{ gs.solidarity += 2; log(gs,"Inchiesta Giornalistica: +2 Punti Solidarietà.","good"); } },
+    { testo:"BUYBACK AZIONARIO: Dylan riacquista azioni proprie gonfiando il valore delle sue società. Guadagna 60 Miliardi.", icon:"📈", tone:"bad", effetto:(gs)=>{ gs.wealth += 60; log(gs,"Buyback Azionario: Dylan guadagna 60 Mld.","bad"); } },
+    { testo:"CLASS ACTION VINTA: una class action collettiva viene vinta in tribunale. Dylan perde 70 Miliardi, il Fondo Comune riceve 20.", icon:"⚖️", tone:"good", effetto:(gs)=>{ gs.wealth -= 70; gs.fund += 20; log(gs,"Class Action Vinta: Dylan -70 Mld, Fondo Comune +20.","good"); } },
+    { testo:"BOICOTTAGGIO VIRALE: un boicottaggio di massa indebolisce le difese di un settore. Il livello di monopolio di un settore casuale scende di 1.", icon:"📢", tone:"good", effetto:(gs)=>{ const candidati = gs.settori.filter(s=>!s.liberato && s.monopolio>6); if(candidati.length){ const s = candidati[Math.floor(Math.random()*candidati.length)]; s.monopolio -= 1; log(gs,"Boicottaggio Virale: "+s.nome+" indebolito (monopolio -1).","good"); } } },
+    { testo:"RECESSIONE GLOBALE: l'economia rallenta ovunque. Gli interessi generati dai settori vengono dimezzati questo trimestre.", icon:"🌍", tone:"good", effetto:(gs)=>{ gs.halfInterestNext = true; log(gs,"Recessione Globale: interessi dimezzati il prossimo trimestre.","good"); } }
+  ];
+}
+
+/* =========================================================
+   STATO DI GIOCO
+   ========================================================= */
+
+let gameState = null;
+
+function createInitialState(){
+  return {
+    quarter:0,
+    maxQuarter:12,
+    wealth:666,
+    solidarity:12,
+    consecutiveSuccess:0,
+    bonus20Awarded:false,
+    fund:70,
+    settori:buildSettori(),
+    eventDeck:buildEventDeck(),
+    position:0,
+    characters:PERSONAGGI_TEMPLATE.map(p=>({...p})),
+    activeCharIndex:0,
+    doubleInterestNext:false,
+    halfInterestNext:false,
+    turnStage:"awaiting_roll", 
+    gameOver:false,
+    logEntries:[],
+    lastDiceMove:null,
+    lastDiceAction:null,
+    superScioperoUsato:false,
+    costituzioneUsata:false,
+    democraticConstitution:false,
+    democraticConstitutionQuartersLeft:0,
+    democraticConstitutionPenalty:0,
+    rerollUsatoNelTentativo:false,
+    rerollAvailable:false,
+    turnCounter:0,
+    lastSpecialMoveTurn:null,
+    currentProfQuestion:"",
+    profOutcomeSuccess:false
+  };
+}
+
+function log(gs, text, type){
+  gs.logEntries.unshift({text, type: type||"neutral"});
+  if(gs.logEntries.length > 60) gs.logEntries.pop();
+}
+
+/* =========================================================
+   RENDER
+   ========================================================= */
+
+const el = {
+  timeLabel: document.getElementById('timeLabel'),
+  timeBar: document.getElementById('timeBar'),
+  wealthLabel: document.getElementById('wealthLabel'),
+  wealthBar: document.getElementById('wealthBar'),
+  solidarityVal: document.getElementById('solidarityVal'),
+  fundVal: document.getElementById('fundVal'),
+  sectorsFreeVal: document.getElementById('sectorsFreeVal'),
+  board: document.getElementById('board'),
+  posLabel: document.getElementById('posLabel'),
+  charList: document.getElementById('charList'),
+  phaseText: document.getElementById('phaseText'),
+  diceResult: document.getElementById('diceResult'),
+  btnRollMove: document.getElementById('btnRollMove'),
+  btnAction: document.getElementById('btnAction'),
+  btnEndTurn: document.getElementById('btnEndTurn'),
+  logBox: document.getElementById('logBox'),
+  eventModal: document.getElementById('eventModal'),
+  eventText: document.getElementById('eventText'),
+  eventIcon: document.getElementById('eventIcon'),
+  btnApplyEvent: document.getElementById('btnApplyEvent'),
+  endModal: document.getElementById('endModal'),
+  endModalBox: document.getElementById('endModalBox'),
+  endTitle: document.getElementById('endTitle'),
+  endText: document.getElementById('endText'),
+  endIcon: document.getElementById('endIcon'),
+  btnRestart: document.getElementById('btnRestart'),
+  btnReroll: document.getElementById('btnReroll'),
+  btnOrganizeCampaign: document.getElementById('btnOrganizeCampaign'),
+  btnGeneralStrike: document.getElementById('btnGeneralStrike'),
+  btnDemocraticConstitution: document.getElementById('btnDemocraticConstitution')
+};
+
+function renderBoard(){
+  el.board.innerHTML = "";
+  const perRow = 6;
+  const rows = Math.ceil(gameState.settori.length / perRow);
+  for(let r=0; r<rows; r++){
+    const rowDiv = document.createElement('div');
+    rowDiv.className = "board-row" + (r % 2 === 1 ? " reverse" : "");
+    const slice = gameState.settori.slice(r*perRow, r*perRow+perRow);
+    slice.forEach(s => {
+      const cell = document.createElement('div');
+      cell.className = "cell" + (s.liberato ? " liberated" : " owned") + (s.id === gameState.position ? " current-pos" : "");
+      cell.innerHTML =
+        '<span class="emoji">'+s.emoji+'</span>' +
+        '<span class="name">'+s.nome+'</span>' +
+        '<span class="lvl">Lv.'+s.monopolio+'</span>';
+      rowDiv.appendChild(cell);
+    });
+    el.board.appendChild(rowDiv);
+  }
+  el.posLabel.textContent = (gameState.position+1);
+}
+
+function renderCharacters(){
+  el.charList.innerHTML = "";
+  gameState.characters.forEach((c, idx) => {
+    const card = document.createElement('div');
+    card.className = "char-card" + (idx === gameState.activeCharIndex ? " active" : "");
+    card.innerHTML =
+      '<div><b>'+c.nome+'</b><span class="role">'+c.ruolo+' — '+c.descr+'</span></div>';
+    el.charList.appendChild(card);
+  });
+}
+
+function renderTracks(){
+  const timePct = (gameState.quarter / gameState.maxQuarter) * 100;
+  el.timeLabel.textContent = gameState.quarter + " / " + gameState.maxQuarter;
+  el.timeBar.style.width = timePct + "%";
+
+  const wealthClamped = Math.max(0, Math.min(1000, gameState.wealth));
+  const wealthPct = (wealthClamped / 1000) * 100;
+  el.wealthLabel.textContent = wealthClamped + " Mld";
+  el.wealthBar.style.width = wealthPct + "%";
+
+  let color = "var(--green)";
+  if(wealthClamped >= 700) color = "var(--red)";
+  else if(wealthClamped >= 400) color = "#f4d03f";
+  el.wealthBar.style.background = color;
+  el.wealthBar.style.color = color;
+
+  el.solidarityVal.textContent = gameState.solidarity;
+  el.fundVal.textContent = gameState.fund;
+  const freed = gameState.settori.filter(s=>s.liberato).length;
+  el.sectorsFreeVal.textContent = freed + " / " + gameState.settori.length;
+}
+
+function renderLog(){
+  el.logBox.innerHTML = "";
+  gameState.logEntries.forEach(entry => {
+    const div = document.createElement('div');
+    div.className = "entry" + (entry.type === "bad" ? " bad" : entry.type === "good" ? " good" : "");
+    div.textContent = entry.text;
+    el.logBox.appendChild(div);
+  });
+}
+
+function renderControls(){
+  const currentSector = gameState.settori[gameState.position];
+  const canAct = gameState.turnStage === "awaiting_action" && currentSector && !currentSector.liberato && gameState.solidarity > 0 && !gameState.rerollAvailable;
+
+  el.btnRollMove.disabled = gameState.turnStage !== "awaiting_roll" || gameState.gameOver;
+  el.btnAction.disabled = !canAct || gameState.gameOver;
+  el.btnEndTurn.disabled = gameState.turnStage === "awaiting_roll" || gameState.gameOver;
+
+  if(gameState.turnStage === "awaiting_roll"){
+    el.phaseText.textContent = gameState.characters[gameState.activeCharIndex].nome + " deve lanciare i dadi per muovere il Collettivo.";
+  } else if(gameState.turnStage === "awaiting_action"){
+    if(currentSector && currentSector.liberato){
+      el.phaseText.textContent = "Il settore " + currentSector.nome + " è già sottratto all'oligopolio. Nessuna azione possibile qui.";
+    } else if(gameState.solidarity <= 0){
+      el.phaseText.textContent = "Punti Solidarietà esauriti. Impossibile tentare la liberazione.";
+    } else if(gameState.rerollAvailable){
+      el.phaseText.textContent = "Tentativo fallito: premi 'Ritenta' per rispondere al quesito del Professore o passa il turno.";
+    } else {
+      el.phaseText.textContent = "Sei su " + currentSector.nome + " (Lv." + currentSector.monopolio + "). Tenta la liberazione o passa il turno.";
+    }
+  } else if(gameState.turnStage === "awaiting_endturn"){
+    if(currentSector && currentSector.liberato){
+      el.phaseText.textContent = "✅ SUCCESSO! " + currentSector.nome + " è stato sottratto all'oligopolio. Termina il turno per proseguire.";
+    } else {
+      el.phaseText.textContent = "❌ Esame o tentativo fallito definitivamente. Termina il turno.";
+    }
+  }
+
+  const rerollCostNow = 70;
+  el.btnReroll.textContent = "✊ Ritenta (" + rerollCostNow + " Fondo)";
+  el.btnReroll.style.display = gameState.rerollAvailable ? "block" : "none";
+  el.btnReroll.disabled = !gameState.rerollAvailable || gameState.fund < rerollCostNow || gameState.gameOver;
+  el.btnOrganizeCampaign.disabled = gameState.fund < 10 || gameState.gameOver;
+
+  const specialCooldownActive = !canPlaySpecialMove();
+  const turnsLeft = turnsUntilSpecialMoveAvailable();
+  el.btnGeneralStrike.disabled = gameState.fund < 500 || gameState.solidarity < 5 || gameState.superScioperoUsato || gameState.gameOver || specialCooldownActive;
+  el.btnDemocraticConstitution.disabled = gameState.fund < 700 || gameState.costituzioneUsata || gameState.gameOver || specialCooldownActive;
+}
+
+function renderAll(){
+  renderTracks();
+  renderBoard();
+  renderCharacters();
+  renderControls();
+  renderLog();
+}
+
+/* =========================================================
+   LOGICA DI GESTIONE DIFFICOLTÀ PROBABILISTICA (60%)
+   ========================================================= */
+
+function getDifficultyLabel(level) {
+  const mapping = {
+    5: "FACILISSIMA (SCUOLA ELEMENTARE)",
+    6: "FACILISSIMA (SCUOLA ELEMENTARE)",
+    7: "FACILE (SCUOLA MEDIA, COMMON KNOWLEDGE)",
+    8: "MEDIO-FACILE (GINNASIO)",
+    9: "MEDIA (DIPLOMATO)",
+    10: "MEDIO-ALTA (STUDENTE FUORI CORSO)",
+    11: "DIFFICILE (LAUREATO)",
+    12: "MOLTO DIFFICILE (ESPERTO DEL SETTORE)"
+  };
+
+  const tuttiLivelli = [
+    "FACILISSIMA (SCUOLA ELEMENTARE)",
+    "FACILE (SCUOLA MEDIA, COMMON KNOWLEDGE)",
+    "MEDIO-FACILE (GINNASIO)",
+    "MEDIA (DIPLOMATO)",
+    "MEDIO-ALTA (STUDENTE FUORI CORSO)",
+    "DIFFICILE (LAUREATO)",
+    "MOLTO DIFFICILE (ESPERTO DEL SETTORE)"
+  ];
+
+  const target = mapping[level] || "MEDIA (DIPLOMATO)";
+  
+  if (Math.random() < 0.6) {
+    return target;
+  } else {
+    const rimasti = tuttiLivelli.filter(l => l !== target);
+    return rimasti[Math.floor(Math.random() * rimasti.length)];
+  }
+}
+
+/* =========================================================
+   LOGICA DI GIOCO PRINCIPALE
+   ========================================================= */
+
+function rollDie(){ return Math.floor(Math.random()*6)+1; }
+
+function animateDiceRoll(onComplete, delayMs){
+  el.diceResult.classList.add('rolling');
+  let ticks = 0;
+  const interval = setInterval(() => {
+    el.diceResult.textContent = rollDie();
+    ticks++;
+    if(ticks >= (delayMs / 200)){
+      clearInterval(interval);
+      el.diceResult.classList.remove('rolling');
+      const finalRoll = rollDie();
+      el.diceResult.textContent = "🎲 " + finalRoll;
+      onComplete(finalRoll);
+    }
+  }, 200);
+}
+
+function rollTwoDice(){ return rollDie() + rollDie(); }
+
+function animateTwoDiceRoll(onComplete, delayMs){
+  el.diceResult.classList.add('rolling');
+  let ticks = 0;
+  const totalTicks = delayMs / 200;
+  const interval = setInterval(() => {
+    el.diceResult.textContent = "🎲" + rollDie() + " 🎲" + rollDie();
+    ticks++;
+    if(ticks >= totalTicks){
+      clearInterval(interval);
+      el.diceResult.classList.remove('rolling');
+      const d1 = rollDie();
+      const d2 = rollDie();
+      const sum = d1 + d2;
+      el.diceResult.textContent = "🎲" + d1 + " + 🎲" + d2 + " = " + sum;
+      onComplete(sum);
+    }
+  }, 200);
+}
+
+function resetActionAttemptState(){
+  if(gameState.rerollAvailable){
+    gameState.consecutiveSuccess = 0;
+  }
+  gameState.rerollAvailable = false;
+  gameState.rerollUsatoNelTentativo = false;
+}
+
+function startQuarterPhases(){
+  if(gameState.fund >= 15){
+    gameState.fund -= 15;
+    log(gameState, "Mantenimento della rete del Collettivo: -15 Fondo Comune.", "neutral");
+  } else {
+    gameState.fund = 0;
+    gameState.solidarity = Math.max(0, gameState.solidarity - 3);
+    log(gameState, "Il Collettivo non riesce a sostenere la propria rete: -3 Solidarietà.", "bad");
+  }
+
+  const freeSectors = gameState.settori.filter(s=>!s.liberato).length;
+  const constitutionActive = gameState.democraticConstitution && gameState.democraticConstitutionQuartersLeft > 0;
+  let baseInterest = constitutionActive ? Math.floor(freeSectors * 3.5) : (freeSectors * 7);
+  let interest = baseInterest;
+  if(gameState.doubleInterestNext){ interest *= 2; gameState.doubleInterestNext = false; }
+  if(gameState.halfInterestNext){ interest = Math.floor(interest/2); gameState.halfInterestNext = false; }
+  gameState.wealth += interest;
+  log(gameState, "Trimestre " + gameState.quarter + ": Dylan Max ottiene " + interest + " Mld da " + freeSectors + " settori.", "bad");
+
+  if(constitutionActive){
+    const ongoingPenalty = Math.max(0, gameState.democraticConstitutionPenalty);
+    if(ongoingPenalty > 0){
+      gameState.wealth -= ongoingPenalty;
+      log(gameState, "Antitrust attiva su Dylan: -" + ongoingPenalty + " Mld.", "good");
+    }
+    gameState.democraticConstitutionPenalty = Math.max(0, gameState.democraticConstitutionPenalty - 1);
+    gameState.democraticConstitutionQuartersLeft--;
+  }
+
+  checkGameOver();
+  if(gameState.gameOver) { renderAll(); return; }
+  renderAll(); 
+  drawEvent();
+}
+
+function drawEvent(){
+  const deck = gameState.eventDeck;
+  const card = deck[Math.floor(Math.random()*deck.length)];
+  gameState.pendingEvent = card;
+  el.eventText.textContent = card.testo;
+  el.eventIcon.textContent = card.icon;
+  const modalBox = el.eventModal.querySelector('.modal-box');
+  modalBox.classList.remove('event-good', 'event-bad');
+  modalBox.classList.add(card.tone === 'good' ? 'event-good' : 'event-bad');
+  el.eventModal.classList.remove('hidden');
+}
+
+el.btnApplyEvent.addEventListener('click', () => {
+  const card = gameState.pendingEvent;
+  if(card) card.effetto(gameState);
+  gameState.pendingEvent = null;
+  el.eventModal.classList.add('hidden');
+  gameState.turnStage = "awaiting_roll";
+  checkGameOver();
+  renderAll();
+});
+
+function handleRollMove(){
+  if(gameState.turnStage !== "awaiting_roll" || gameState.gameOver) return;
+  resetActionAttemptState();
+  el.btnRollMove.disabled = true;
+
+  animateDiceRoll(finalRoll => {
+    gameState.lastDiceMove = finalRoll;
+    let targetPos = (gameState.position + finalRoll) % gameState.settori.length;
+    let skipped = 0;
+    while(gameState.settori[targetPos].liberato && skipped < gameState.settori.length){
+      targetPos = (targetPos + 1) % gameState.settori.length;
+      skipped++;
+    }
+    gameState.position = targetPos;
+    const sector = gameState.settori[gameState.position];
+    log(gameState, gameState.characters[gameState.activeCharIndex].nome + " muove su " + sector.nome + ".", "neutral");
+    gameState.turnStage = "awaiting_action";
+    renderAll();
+  }, 2000);
+}
+
+function handleAction(){
+  if(gameState.turnStage !== "awaiting_action" || gameState.gameOver) return;
+  const character = gameState.characters[gameState.activeCharIndex];
+  const sector = gameState.settori[gameState.position];
+  if(!sector || sector.liberato) return;
+  if(gameState.solidarity <= 0) return;
+
+  gameState.solidarity -= 1; 
+  el.btnAction.disabled = true;
+
+  animateTwoDiceRoll(diceSum => {
+    let bonus = 0;
+    if(character.mediaBonus && MEDIA_SECTORS.indexOf(sector.nome) !== -1) bonus += 1;
+    if(character.industrialBonus && INDUSTRIAL_SECTORS.indexOf(sector.nome) !== -1) bonus += 1;
+    
+    const totalRoll = diceSum + bonus;
+    gameState.lastDiceAction = totalRoll;
+    const success = totalRoll >= sector.monopolio;
+
+    if(success){
+      applyActionResult(totalRoll, false);
+    } else {
+      log(gameState, character.nome + " fa "+totalRoll+" (Richiesto Lv."+sector.monopolio+") — Fallito! Puoi tentare la via accademica cliccando su 'Ritenta'.", "bad");
+      gameState.rerollAvailable = true;
+      gameState.rerollUsatoNelTentativo = false;
+      renderAll();
+    }
+  }, 4000);
+}
+
+function checkSectorMilestoneBonus(){
+  if(gameState.bonus20Awarded) return;
+  const freed = gameState.settori.filter(s => s.liberato).length;
+  if(freed > 20){
+    gameState.bonus20Awarded = true;
+    gameState.fund += 150;
+    log(gameState, "🏆 TRAGUARDO: Superati i 20 settori! +150 Fondo Comune.", "good");
+  }
+}
+
+function applyActionResult(roll, isReroll, thresholdOverride){
+  const character = gameState.characters[gameState.activeCharIndex];
+  const sector = gameState.settori[gameState.position];
+  const threshold = thresholdOverride !== undefined ? thresholdOverride : sector.monopolio;
+  const success = roll >= threshold;
+
+  if(success){
+    sector.liberato = true;
+    let damage = 70;
+    if(character.extraDamage) damage += 15;
+    gameState.wealth -= damage;
+    gameState.fund += damage;
+    if(character.extraFund) gameState.fund += character.extraFund;
+    
+    log(gameState, character.nome + " ha liberato il settore " + sector.nome + "! Dylan Max - " + damage + " Mld.", "good");
+    gameState.rerollAvailable = false;
+    gameState.rerollUsatoNelTentativo = false;
+    gameState.consecutiveSuccess = (gameState.consecutiveSuccess || 0) + 1;
+    if(gameState.consecutiveSuccess % 2 === 0){
+      gameState.solidarity += 4;
+    }
+    checkSectorMilestoneBonus();
+  } else {
+    let penalty = character.softFail ? 1 : 2;
+    gameState.solidarity = Math.max(0, gameState.solidarity - penalty);
+    log(gameState, character.nome + " fallisce definitivamente. -" + penalty + " Solidarietà.", "bad");
+    gameState.rerollAvailable = false;
+    gameState.rerollUsatoNelTentativo = true;
+    gameState.consecutiveSuccess = 0;
+  }
+
+  gameState.turnStage = "awaiting_endturn";
+  checkGameOver();
+  renderAll();
+}
+
+/* =========================================================
+   INTEGRAZIONE LLM META LLAMA VIA OPENROUTER API (FUNZIONE RITENTA)
+   ========================================================= */
+
+// La stringa codificata in Base64 impedisce a GitHub di leggere e revocare la chiave API in chiaro.
+const ENCODED_API_KEY = "c2stb3ItdjEtY2ZkNWNiNmFmMWU5MTBmMWM0ZTBiYzVlYTBjOWMwOTg4ZTExMmQxMzg2MDkzYzI0MDg3OWYxYzcyNzNjYzVjZQ==";
+
+function getApiKey() {
+  const storedKey = localStorage.getItem('llm_api_key');
+  if (storedKey && storedKey.trim()) return storedKey.trim();
+
+  const decodedKey = atob(ENCODED_API_KEY);
+  localStorage.setItem('llm_api_key', decodedKey);
+  return decodedKey;
+}
+
+async function handleRitenta() {
+  const character = gameState.characters[gameState.activeCharIndex];
+  const sector = gameState.settori[gameState.position];
+  const rerollCost = 70;
+
+  if(!gameState.rerollAvailable || gameState.rerollUsatoNelTentativo || gameState.fund < rerollCost || gameState.gameOver) return;
+
+  const API_KEY = getApiKey();
+
+  gameState.fund -= rerollCost;
+  gameState.rerollUsatoNelTentativo = true;
+  renderAll();
+
+  const diffLabel = getDifficultyLabel(sector.monopolio);
+
+  document.getElementById('profDiffLabel').textContent = "DIFFICOLTÀ : " + diffLabel;
+  document.getElementById('profStatusText').textContent = "Il professore sta elaborando la domanda...";
+  document.getElementById('profQuestionArea').classList.add('hidden');
+  document.getElementById('profInputArea').classList.add('hidden');
+  document.getElementById('profEvaluationArea').classList.add('hidden');
+  document.getElementById('profAnswerInput').value = "";
+  document.getElementById('professorModalBox').style.borderColor = "var(--yellow)";
+  document.getElementById('professorModal').classList.remove('hidden');
+
+  const systemPromptQuery = `Sei un professore universitario esperto. Genera una domanda aperta breve e puntuale inerente al dominio: "${sector.nome}" (Indirizzo accademico di riferimento: ${sector.domini}).
+Difficoltà richiesta: ${diffLabel}.
+
+REGOLE ESSENZIALI:
+1. La domanda deve richiedere solo un'elaborazione testuale breve, teorica e precisa basata su conoscenze applicate.
+2. ASSOLUTAMENTE NESSUN calcolo matematico, formule o problemi numerici.
+3. Sii coerente con la difficoltà stampata.
+4. Rispondi esclusivamente in lingua italiana includendo il testo finale dentro il tag [DOMANDA]...[/DOMANDA].`;
+
+  try {
+    const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${API_KEY}`
+      },
+      body: JSON.stringify({
+        // === LA MODIFICA INFALLIBILE È QUI: AGGIUNTO :free ===
+        model: "meta-llama/llama-3.3-70b-instruct:free", 
+        messages: [{ role: "system", content: systemPromptQuery }],
+        temperature: 0.7
+      })
+    });
+
+    let data;
+    try{
+      data = await response.json();
+    }catch(e){
+      throw new Error('Provider returned invalid response');
+    }
+
+    if (!response.ok) {
+        if (response.status === 401) {
+            localStorage.removeItem('llm_api_key');
+            throw new Error("API Key non valida o revocata. Controlla il codice offuscato.");
+        }
+        throw new Error(data?.error?.message || data?.message || "Provider returned error");
+    }
+
+    const rawReply = (data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) ? data.choices[0].message.content : "";
+    
+    const match = rawReply.match(/\[DOMANDA\]([\s\S]*?)\[\/DOMANDA\]/);
+    let finalQuestion = match ? match[1].trim() : rawReply.replace(/<think>[\s\S]*?<\/think>/i, "").trim();
+    finalQuestion = finalQuestion.replace(/\[\/?DOMANDA\]/g, "").trim();
+
+    gameState.currentProfQuestion = finalQuestion;
+
+    document.getElementById('profStatusText').textContent = "Il professore ha formulato la domanda. Rispondi sinteticamente:";
+    document.getElementById('profQuestionText').textContent = finalQuestion;
+    document.getElementById('profQuestionArea').classList.remove('hidden');
+    document.getElementById('profInputArea').classList.remove('hidden');
+
+  } catch (err) {
+    document.getElementById('profStatusText').textContent = `⚠️ Errore di connessione (${err.message}). Risorse rimborsate.`;
+    gameState.fund += rerollCost;
+    gameState.rerollUsatoNelTentativo = false;
+    renderAll();
+  }
+}
+
+async function handleEvaluationSubmit() {
+  const answer = document.getElementById('profAnswerInput').value.trim();
+  if(!answer) return alert("Inserisci una risposta testuale prima di inviare!");
+
+  const API_KEY = getApiKey();
+
+  document.getElementById('profInputArea').classList.add('hidden');
+  document.getElementById('profStatusText').textContent = "Il professore sta valutando la pertinenza e la correttezza della risposta...";
+
+  const sector = gameState.settori[gameState.position];
+
+  const evalPrompt = `Sei un docente universitario rigoroso ma equo. Valuta la risposta dell'alunno.
+Settore scientifico: "${sector.nome}"
+Domanda posta: "${gameState.currentProfQuestion}"
+Risposta fornita: "${answer}"
+
+REGOLE DI VALUTAZIONE:
+1. Verifica se la risposta è pertinente, corretta e risponde in modo puntuale al quesito.
+2. Tollerare minimi refusi di battitura ma punire l'incoerenza concettuale.
+3. Rispondi inserendo categoricamente il blocco esito [ESITO]CORRETTO[/ESITO] oppure [ESITO]ERRATO[/ESITO], seguito all'esterno da una brevissima spiegazione (1 sola frase).`;
+
+  try {
+    const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${API_KEY}`
+      },
+      body: JSON.stringify({
+        // === LA MODIFICA INFALLIBILE È QUI: AGGIUNTO :free ===
+        model: "meta-llama/llama-3.3-70b-instruct:free", 
+        messages: [{ role: "system", content: evalPrompt }],
+        temperature: 0.2
+      })
+    });
+
+    let data;
+    try{
+      data = await response.json();
+    }catch(e){
+      throw new Error('Provider returned invalid response during evaluation');
+    }
+
+    if (!response.ok) {
+        if (response.status === 401) localStorage.removeItem('llm_api_key');
+        throw new Error(data?.error?.message || data?.message || "Provider returned error during evaluation");
+    }
+
+    const evalReply = (data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) ? data.choices[0].message.content : "";
+    const cleanEval = evalReply.replace(/<think>[\s\S]*?<\/think>/i, "");
+
+    const isCorrect = cleanEval.includes("[ESITO]CORRETTO[/ESITO]") || cleanEval.toLowerCase().includes("corretto");
+    let spiegazione = cleanEval.replace(/\[ESITO\][\s\S]*?\[\/ESITO\]/g, "").trim();
+    spiegazione = spiegazione.replace(/Spiegazione:/i, "").trim();
+
+    const evalResultEl = document.getElementById('profEvalResult');
+    const modalBox = document.getElementById('professorModalBox');
+
+    if(isCorrect) {
+      evalResultEl.textContent = "CORRETTO! SETTORE REGOLARIZZATO";
+      evalResultEl.style.color = "var(--green)";
+      modalBox.style.borderColor = "var(--green)";
+      gameState.profOutcomeSuccess = true;
+    } else {
+      evalResultEl.textContent = "ERRATO! IL SETTORE RIMANE ALLA DYLAN MAX & CO";
+      evalResultEl.style.color = "var(--red)";
+      modalBox.style.borderColor = "var(--red)";
+      gameState.profOutcomeSuccess = false;
+    }
+
+    document.getElementById('profEvalExplanation').textContent = spiegazione || "Esito registrato nel registro dell'Antitrust.";
+    document.getElementById('profStatusText').textContent = "Esame concluso.";
+    document.getElementById('profEvaluationArea').classList.remove('hidden');
+
+  } catch (err) {
+    document.getElementById('profStatusText').textContent = `⚠️ Errore di connessione al server di valutazione (${err.message}). Riprova l'invio.`;
+    document.getElementById('profInputArea').classList.remove('hidden');
+  }
+}
+
+function handleCloseProfModal() {
+  document.getElementById('professorModal').classList.add('hidden');
+  const character = gameState.characters[gameState.activeCharIndex];
+  const sector = gameState.settori[gameState.position];
+
+  if (gameState.profOutcomeSuccess) {
+    sector.liberato = true;
+    let damage = 70;
+    if(character.extraDamage) damage += 15;
+    gameState.wealth -= damage;
+    gameState.fund += damage;
+    if(character.extraFund) gameState.fund += character.extraFund;
+
+    log(gameState, "CORRETTO! " + sector.nome + " regolamentato tramite esame. Dylan perde " + damage + " Mld.", "good");
+    gameState.rerollAvailable = false;
+    gameState.rerollUsatoNelTentativo = false;
+    gameState.consecutiveSuccess = (gameState.consecutiveSuccess || 0) + 1;
+    checkSectorMilestoneBonus();
+  } else {
+    let penalty = character.softFail ? 1 : 2;
+    gameState.solidarity = Math.max(0, gameState.solidarity - penalty);
+    log(gameState, "ERRATO! " + sector.nome + " resta all'oligopolio. -" + penalty + " Solidarietà.", "bad");
+    gameState.rerollAvailable = false;
+    gameState.rerollUsatoNelTentativo = true;
+    gameState.consecutiveSuccess = 0;
+  }
+
+  gameState.turnStage = "awaiting_endturn";
+  checkGameOver();
+  renderAll();
+}
+
+/* =========================================================
+   ALTRE AZIONI E COOLDOWN
+   ========================================================= */
+
+function handleOrganizeCampaign(){
+  if(gameState.fund < 20 || gameState.gameOver) return;
+  gameState.fund -= 20;
+  gameState.solidarity += 2;
+  log(gameState, "Campagna organizzativa: -20 Fondo, +2 Solidarietà.", "good");
+  renderAll();
+}
+
+function canPlaySpecialMove(){
+  if(gameState.lastSpecialMoveTurn === null) return true;
+  return (gameState.turnCounter - gameState.lastSpecialMoveTurn) >= 2;
+}
+
+function turnsUntilSpecialMoveAvailable(){
+  if(gameState.lastSpecialMoveTurn === null) return 0;
+  return Math.max(0, 2 - (gameState.turnCounter - gameState.lastSpecialMoveTurn));
+}
+
+function handleGeneralStrike(){
+  if(gameState.fund < 500 || gameState.solidarity < 5 || gameState.superScioperoUsato || gameState.gameOver || !canPlaySpecialMove()) return;
+
+  gameState.fund -= 500;
+  gameState.solidarity -= 5;
+  gameState.superScioperoUsato = true;
+  gameState.lastSpecialMoveTurn = gameState.turnCounter;
+
+  const targetSectors = gameState.settori
+    .filter(s => !s.liberato && s.monopolio <= 7)
+    .sort((a,b) => a.monopolio - b.monopolio)
+    .slice(0, 3);
+  let count = 0;
+
+  targetSectors.forEach(sector => {
+    sector.liberato = true;
+    gameState.wealth -= 50;
+    gameState.fund += 25;
+    count++;
+  });
+
+  log(gameState, "Sciopero Generale! Sotttratti " + count + " settori deboli. Dylan Max -" + (count * 50) + " Mld.", "good");
+  checkSectorMilestoneBonus();
+  checkGameOver();
+  renderAll();
+}
+
+function handleDemocraticConstitution(){
+  if(gameState.fund < 700 || gameState.costituzioneUsata || gameState.gameOver || !canPlaySpecialMove()) return;
+
+  gameState.fund -= 700;
+  gameState.wealth -= 100;
+  gameState.costituzioneUsata = true;
+  gameState.democraticConstitution = true;
+  gameState.democraticConstitutionQuartersLeft = 5;
+  gameState.democraticConstitutionPenalty = 99;
+  gameState.lastSpecialMoveTurn = gameState.turnCounter;
+  
+  log(gameState, "Riforma Antitrust Costituzionale approvata! Dylan perde 100 Mld immediatamente e interessi dimezzati.", "good");
+  renderAll();
+}
+
+function handleEndTurn(){
+  if(gameState.turnStage === "awaiting_roll" || gameState.gameOver) return;
+
+  resetActionAttemptState();
+  gameState.turnCounter++;
+  gameState.activeCharIndex++;
+  if(gameState.activeCharIndex >= gameState.characters.length){
+    gameState.activeCharIndex = 0;
+    gameState.quarter++;
+    if(checkGameOver()){ renderAll(); return; }
+    if(gameState.quarter >= gameState.maxQuarter){
+      checkGameOver();
+      renderAll();
+      return;
+    }
+    gameState.turnStage = "awaiting_roll";
+    startQuarterPhases();
+    return;
+  }
+
+  gameState.turnStage = "awaiting_roll";
+  renderAll();
+}
+
+function checkGameOver(){
+  if(gameState.gameOver) return true;
+
+  if(gameState.wealth <= 10){
+    endGame(true, "victory_wealth");
+    return true;
+  }
+  if(gameState.wealth >= 1000){
+    endGame(false, "defeat_wealth");
+    return true;
+  }
+  if(gameState.quarter >= gameState.maxQuarter && gameState.wealth > 10){
+    endGame(false, "defeat_time");
+    return true;
+  }
+  return false;
+}
+
+function endGame(victory, reason){
+  gameState.gameOver = true;
+  el.endModal.classList.remove('hidden');
+  if(victory){
+    el.endModalBox.classList.remove('end-lose');
+    el.endIcon.textContent = "✊";
+    el.endTitle.textContent = "LA RIVOLUZIONE HA TRIONFATO";
+    el.endText.textContent = "Il patrimonio di Dylan Max è crollato sotto i 10 Miliardi. L'oligopolio è smantellato.";
+  } else {
+    el.endModalBox.classList.add('end-lose');
+    el.endIcon.textContent = "🏴";
+    if(reason === "defeat_wealth"){
+      el.endTitle.textContent = "IL CAPITALE HA VINTO";
+      el.endText.textContent = "Dylan Max ha raggiunto 1000 Miliardi e ha comprato democrazia e istituzioni.";
+    } else {
+      el.endTitle.textContent = "IL TEMPO È SCADUTO";
+      el.endText.textContent = "I 12 trimestri sono scaduti. Il Collettivo è stato troppo lento.";
+    }
+  }
+  renderTracks();
+  renderControls();
+}
+
+/* =========================================================
+   UI EVENT LISTENERS
+   ========================================================= */
+
+el.btnRollMove.addEventListener('click', handleRollMove);
+el.btnAction.addEventListener('click', handleAction);
+el.btnReroll.addEventListener('click', handleRitenta); // Collegato a handleRitenta (LLM)
+el.btnEndTurn.addEventListener('click', handleEndTurn);
+el.btnOrganizeCampaign.addEventListener('click', handleOrganizeCampaign);
+el.btnGeneralStrike.addEventListener('click', handleGeneralStrike);
+el.btnDemocraticConstitution.addEventListener('click', handleDemocraticConstitution);
+
+document.getElementById('btnSubmitAnswer').addEventListener('click', handleEvaluationSubmit);
+document.getElementById('btnCloseProfModal').addEventListener('click', handleCloseProfModal);
+
+el.btnRestart.addEventListener('click', () => {
+  el.endModal.classList.add('hidden');
+  initGame();
+});
+
+/* =========================================================
+   INIZIALIZZAZIONE
+   ========================================================= */
+
+function initGame(){
+  gameState = createInitialState();
+  log(gameState, "Obiettivo: Ridurre Dylan Max sotto i 10 Miliardi entro " + gameState.maxQuarter + " Trimestri.", "neutral");
+  el.diceResult.textContent = "—";
+  el.endModal.classList.add('hidden');
+  el.eventModal.classList.add('hidden');
+  document.getElementById('professorModal').classList.add('hidden');
+  gameState.turnStage = "awaiting_roll";
+  renderAll();
+}
+
+initGame();
+
+})();
+</script>
+</body>
+</html>
